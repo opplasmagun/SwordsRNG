@@ -1,0 +1,596 @@
+<!-- ... existing code ... -->
+    #thumb-base {
+      position: fixed; left: 20px; bottom: 96px; width: 132px; height: 132px;
+      border-radius: 9999px; background: rgba(15, 23, 42, 0.52);
+      border: 2px solid rgba(255, 255, 255, 0.3); z-index: 20; touch-action: none;
+    }
+    #thumb-knob {
+      position: absolute; left: 50%; top: 50%; width: 58px; height: 58px;
+      margin-left: -29px; margin-top: -29px; border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.82); box-shadow: 0 2px 12px rgba(0,0,0,0.45);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="text-white">
+  <!-- Fullscreen 3D Canvas Container -->
+  <div id="game-container"></div>
+
+  <!-- Top HUD Bar -->
+  <div class="fixed top-2 left-2 right-2 z-20 flex flex-wrap items-center justify-between gap-1.5 pointer-events-none">
+    <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto">
+      <div class="hud-glass rounded-xl px-2.5 py-1 flex items-center gap-1.5 text-xs sm:text-sm font-bold shadow">
+        <span class="text-amber-300">GOLD</span><span id="hud-gold">0</span>
+      </div>
+      <div class="hud-glass rounded-xl px-2.5 py-1 flex items-center gap-1.5 text-xs sm:text-sm font-bold shadow">
+        <span class="text-cyan-300">XP</span><span id="hud-xp">0</span>
+      </div>
+      <div class="hud-glass rounded-xl px-2.5 py-1 flex items-center gap-1.5 text-xs sm:text-sm font-bold shadow">
+        <span class="text-emerald-300">LUCK</span><span id="hud-luck">1.0x</span>
+      </div>
+      <div id="hud-zone" class="hud-glass rounded-xl px-2.5 py-1 text-xs sm:text-sm font-bold text-emerald-300 shadow">
+        SAFE ZONE
+      </div>
+    </div>
+    <div class="flex items-center gap-1.5 pointer-events-auto">
+      <button id="btn-sound" class="hud-glass btn-pop rounded-xl px-2.5 py-1 text-xs font-bold shadow">SOUND: ON</button>
+    </div>
+  </div>
+
+  <!-- Equipped Sword Pill (Top-Center/Below) -->
+  <div class="fixed top-12 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
+    <div class="hud-glass rounded-full px-3 py-0.5 text-[11px] sm:text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shadow">
+      <span class="text-slate-300">WEAPON:</span>
+      <span id="hud-sword-name">Wooden Stick</span>
+      <span id="hud-sword-dmg" class="text-amber-300">(3 DMG)</span>
+    </div>
+  </div>
+
+  <!-- Left Sidebar Menu -->
+  <div class="fixed left-2 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1.5">
+    <button data-modal="upgrades" class="open-modal-btn hud-glass btn-pop rounded-xl p-2 text-center shadow w-14 sm:w-16">
+      <div class="text-[10px] sm:text-xs font-black tracking-wide text-sky-300">SKILLS</div>
+    </button>
+    <button data-modal="rebirth" class="open-modal-btn hud-glass btn-pop rounded-xl p-2 text-center shadow w-14 sm:w-16 border-fuchsia-500/40">
+      <div class="text-[10px] sm:text-xs font-black tracking-wide text-fuchsia-300">REBIRTH</div>
+    </button>
+  </div>
+
+  <!-- Mobile Virtual Thumbstick (Bottom-Left) -->
+  <div id="thumb-base"><div id="thumb-knob"></div></div>
+
+  <!-- Mobile Touch Action Buttons (Bottom-Right) -->
+  <div id="touch-actions" class="fixed right-3 bottom-24 z-20 flex flex-col gap-2.5">
+    <button id="btn-rotate" class="btn-pop w-12 h-12 rounded-full bg-amber-500/80 border-2 border-amber-200/70 font-black text-[10px] shadow-lg flex items-center justify-center self-end">
+      TURN
+    </button>
+    <button id="btn-jump" class="btn-pop w-14 h-14 rounded-full bg-sky-500/80 border-2 border-sky-200/70 font-black text-xs shadow-lg flex items-center justify-center">
+      JUMP
+    </button>
+    <button id="btn-slash" class="btn-pop w-16 h-16 rounded-full bg-rose-500/85 border-2 border-rose-200/70 font-black text-xs shadow-lg flex items-center justify-center">
+      SLASH
+    </button>
+  </div>
+
+  <!-- Bottom Roll Bar -->
+  <div class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
+    <button id="btn-roll" class="btn-pop px-6 py-3 rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 border-2 border-purple-300/60 font-black text-sm sm:text-base shadow-xl tracking-wide">
+      ROLL SWORD
+    </button>
+    <button id="btn-autoroll" class="btn-pop hud-glass px-3 py-3 rounded-2xl font-bold text-xs shadow-lg border border-white/20">
+      AUTO: OFF
+    </button>
+  </div>
+<!-- ... existing code ... -->
+    const MUTATIONS = [
+      { id: 'base',     name: 'Base',     mult: 1.0,  scale: 1.0, odds: 1,   badge: '' },
+      { id: 'big',      name: 'Big',      mult: 1.6,  scale: 1.35, odds: 6,  badge: 'BIG ' },
+      { id: 'huge',     name: 'Huge',     mult: 2.8,  scale: 1.8, odds: 22,  badge: 'HUGE ' },
+      { id: 'shiny',    name: 'Shiny',    mult: 4.5,  scale: 1.2, odds: 55,  badge: 'SHINY ' },
+      { id: 'inverted', name: 'Inverted', mult: 8.0,  scale: 1.45, odds: 140, badge: 'INV ' }
+    ];
+
+    const SWORDS = [
+<!-- ... existing code ... -->
+      { id: 'forge_ember', name: 'Molten Forged',   tier: 'Rare',      dmg: 320,    odds: 0,     color: 0xf97316, forged: true, goldCost: 400 },
+      { id: 'forge_cyber', name: 'Cyber Katana',    tier: 'Epic',      dmg: 1800,   odds: 0,     color: 0x22d3ee, forged: true, goldCost: 5000 },
+      { id: 'forge_star',  name: 'Starbreaker',     tier: 'Mythic',    dmg: 22000,  odds: 0,     color: 0xfde047, forged: true, goldCost: 85000 }
+    ];
+
+    const ZONES = [
+      { id: 0, name: 'Grasslands',   luck: 1.0,  cost: 0,       hp: 15,     gold: 14,    xp: 20,    sky: 0x38bdf8, ground: 0x22c55e, border: 0x15803d, enemy: 0x84cc16, prop: 'tree' },
+      { id: 1, name: 'Desert',       luck: 1.8,  cost: 250,     hp: 90,     gold: 65,    xp: 95,    sky: 0xfde68a, ground: 0xf59e0b, border: 0xb45309, enemy: 0xd97706, prop: 'cactus' },
+      { id: 2, name: 'Frozen Peaks', luck: 3.2,  cost: 2500,    hp: 600,    gold: 320,   xp: 480,   sky: 0xbae6fd, ground: 0xe0f2fe, border: 0x0284c7, enemy: 0x38bdf8, prop: 'crystal' },
+      { id: 3, name: 'Volcano',      luck: 6.0,  cost: 18000,   hp: 4200,   gold: 1750,  xp: 2600,  sky: 0x450a0a, ground: 0x7f1d1d, border: 0xf97316, enemy: 0xef4444, prop: 'pillar' },
+      { id: 4, name: 'Neon Cyber',   luck: 11.0, cost: 140000,  hp: 36000,  gold: 11000, xp: 16500, sky: 0x0f172a, ground: 0x1e293b, border: 0x22d3ee, enemy: 0x06b6d4, prop: 'pillar' },
+      { id: 5, name: 'Void Realm',   luck: 20.0, cost: 1200000, hp: 320000, gold: 68000, xp: 98000, sky: 0x090418, ground: 0x1e1033, border: 0xc084fc, enemy: 0xe879f9, prop: 'crystal' }
+    ];
+
+    const SAFE_ZONE_Z = 16;
+    const ZONE_LENGTH = 36;
+
+    function getZoneZCenter(id) {
+      return -id * ZONE_LENGTH - ZONE_LENGTH / 2;
+    }
+
+    function getZoneZFromPos(z) {
+      if (z >= 0) return -1;
+      const idx = Math.floor(-z / ZONE_LENGTH);
+      return THREE.MathUtils.clamp(idx, 0, ZONES.length - 1);
+    }
+
+    const SKILL_TREE = [
+      { id: 'speed', name: 'Swift Stride', tier: 'TIER 1 • ROOT',  desc: '+12% Move Speed per level', prereq: null,    baseCost: 80,   mult: 1.75, max: 30 },
+      { id: 'luck',  name: 'Fortune Vein', tier: 'TIER 2 • BRANCH', desc: '+25% Luck per level',       prereq: 'speed', baseCost: 140,  mult: 1.85, max: 50 },
+      { id: 'power', name: 'Blade Edge',   tier: 'TIER 2 • BRANCH', desc: '+20% Damage per level',     prereq: 'speed', baseCost: 120,  mult: 1.8,  max: 50 },
+      { id: 'gold',  name: 'Gold Rush',    tier: 'TIER 3 • MASTERY',desc: '+25% Gold & XP per level',  prereq: 'power', baseCost: 350,  mult: 1.9,  max: 40 }
+    ];
+
+    const SAVE_KEY = 'swords_rng_3d_v4';
+    let state = {
+      gold: 0,
+      xp: 0,
+      rebirths: 0,
+      zoneId: 0,
+      highestZoneId: 0,
+      sound: true,
+      nextUid: 2,
+      equippedUid: 1,
+      inventory: [{ uid: 1, swordId: 'wood', mutationId: 'base' }],
+      discovered: { wood: true },
+      skills: { speed: 0, luck: 0, power: 0, gold: 0 },
+      characterId: null
+    };
+<!-- ... existing code ... -->
+    function getTotalLuck() {
+      const zoneLuck = ZONES[state.highestZoneId].luck;
+      const skillLuck = 1 + (state.skills.luck || 0) * 0.25;
+      const rebLuck = 1 + state.rebirths * 0.5;
+      return zoneLuck * skillLuck * rebLuck;
+    }
+    function getPlayerDamage() {
+      const item = getEquippedItem();
+      const s = getSword(item.swordId);
+      const m = getMut(item.mutationId);
+      const skillDmg = 1 + (state.skills.power || 0) * 0.2;
+      const reb = 1 + state.rebirths * 0.5;
+      return Math.max(1, Math.round(s.dmg * m.mult * skillDmg * reb));
+    }
+    function getMoveSpeed() {
+      return 16 * (1 + (state.skills.speed || 0) * 0.12);
+    }
+    function isSkillUnlocked(node) {
+      if (!node.prereq) return true;
+      return (state.skills[node.prereq] || 0) >= 1;
+    }
+    function getSkillCost(node) {
+      return Math.round(node.baseCost * Math.pow(node.mult, state.skills[node.id] || 0));
+    }
+    function getRebirthXpCost() {
+      return Math.round(25000 * Math.pow(3.2, state.rebirths));
+    }
+
+    // Audio helper
+<!-- ... existing code ... -->
+    let compassNeedle = null;
+    let codexBookGroup = null;
+
+    function buildWorld() {
+      while (worldGroup.children.length) worldGroup.remove(worldGroup.children[0]);
+      while (enemiesGroup.children.length) enemiesGroup.remove(enemiesGroup.children[0]);
+      enemies = [];
+      compassNeedle = null;
+      codexBookGroup = null;
+<!-- ... existing code ... -->
+      // Zones Big 3D Compass Station with Glowing Ring
+      const zonesCompass = new THREE.Group();
+      zonesCompass.position.copy(zonesZoneCenter);
+      const cPedestal = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.35, 1.75, 1.15, 24),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.3 })
+      );
+      cPedestal.position.y = 0.575; cPedestal.castShadow = true; zonesCompass.add(cPedestal);
+
+      const compassDial = new THREE.Group();
+      compassDial.position.y = 1.65;
+      compassDial.rotation.x = 0.22;
+      const bezel = new THREE.Mesh(
+        new THREE.TorusGeometry(1.75, 0.22, 16, 36),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.85, roughness: 0.2 })
+      );
+      bezel.rotation.x = Math.PI / 2; bezel.castShadow = true; compassDial.add(bezel);
+
+      const dialFace = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.62, 1.62, 0.16, 32),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45 })
+      );
+      dialFace.castShadow = true; compassDial.add(dialFace);
+
+      // Cardinal ticks around compass
+      for (let i = 0; i < 4; i++) {
+        const ang = (i * Math.PI) / 2;
+        const tick = new THREE.Mesh(
+          new THREE.BoxGeometry(0.18, 0.2, 0.42),
+          new THREE.MeshBasicMaterial({ color: i === 0 ? 0xf43f5e : 0xfbbf24 })
+        );
+        tick.position.set(Math.sin(ang) * 1.32, 0.1, Math.cos(ang) * 1.32);
+        tick.rotation.y = ang;
+        compassDial.add(tick);
+      }
+
+      compassNeedle = new THREE.Group();
+      compassNeedle.position.y = 0.16;
+      const northTip = new THREE.Mesh(
+        new THREE.ConeGeometry(0.24, 1.25, 4),
+        new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 0.35 })
+      );
+      northTip.rotation.x = Math.PI / 2; northTip.position.z = -0.52; compassNeedle.add(northTip);
+      const southTip = new THREE.Mesh(
+        new THREE.ConeGeometry(0.22, 1.15, 4),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.3 })
+      );
+      southTip.rotation.x = -Math.PI / 2; southTip.position.z = 0.48; compassNeedle.add(southTip);
+      const pivotCap = new THREE.Mesh(
+        new THREE.SphereGeometry(0.22, 12, 12),
+        new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.9, roughness: 0.15 })
+      );
+      compassNeedle.add(pivotCap);
+      compassDial.add(compassNeedle);
+      zonesCompass.add(compassDial);
+
+      const zonesRing = new THREE.Mesh(
+        new THREE.RingGeometry(2.6, 3.35, 32),
+        new THREE.MeshBasicMaterial({ color: 0x34d399, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+      );
+      zonesRing.rotation.x = -Math.PI / 2; zonesRing.position.y = 0.12; zonesCompass.add(zonesRing);
+      const zonesInner = new THREE.Mesh(
+        new THREE.CircleGeometry(2.6, 32),
+        new THREE.MeshBasicMaterial({ color: 0x6ee7b7, transparent: true, opacity: 0.2 })
+      );
+      zonesInner.rotation.x = -Math.PI / 2; zonesInner.position.y = 0.09; zonesCompass.add(zonesInner);
+      worldGroup.add(zonesCompass);
+
+      // Codex Big 3D Book Station with Glowing Ring
+      const codexStation = new THREE.Group();
+      codexStation.position.copy(codexZoneCenter);
+      const cPedestal = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.25, 1.6, 1.1, 20),
+        new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65 })
+      );
+      cPedestal.position.y = 0.55; cPedestal.castShadow = true; codexStation.add(cPedestal);
+
+      codexBookGroup = new THREE.Group();
+      codexBookGroup.position.set(0, 1.55, 0);
+      codexBookGroup.rotation.x = 0.18;
+
+      const coverMat = new THREE.MeshStandardMaterial({ color: 0x6b21a8, roughness: 0.5 });
+      const goldTrimMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.85, roughness: 0.2 });
+      const pageMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, roughness: 0.8 });
+
+      const leftCover = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.12, 2.05), coverMat);
+      leftCover.position.set(-0.74, 0, 0); leftCover.rotation.z = 0.16; leftCover.castShadow = true;
+      codexBookGroup.add(leftCover);
+
+      const rightCover = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.12, 2.05), coverMat);
+      rightCover.position.set(0.74, 0, 0); rightCover.rotation.z = -0.16; rightCover.castShadow = true;
+      codexBookGroup.add(rightCover);
+
+      const spine = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 2.08, 12), goldTrimMat);
+      spine.rotation.x = Math.PI / 2; spine.position.set(0, -0.04, 0);
+      codexBookGroup.add(spine);
+
+      const leftPages = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.24, 1.88), pageMat);
+      leftPages.position.set(-0.68, 0.13, 0); leftPages.rotation.z = 0.12;
+      codexBookGroup.add(leftPages);
+
+      const rightPages = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.24, 1.88), pageMat);
+      rightPages.position.set(0.68, 0.13, 0); rightPages.rotation.z = -0.12;
+      codexBookGroup.add(rightPages);
+
+      const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 2.25), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
+      ribbon.position.set(0.18, 0.26, 0.12);
+      codexBookGroup.add(ribbon);
+
+      codexStation.add(codexBookGroup);
+
+      const codexRing = new THREE.Mesh(
+        new THREE.RingGeometry(2.6, 3.35, 32),
+        new THREE.MeshBasicMaterial({ color: 0xc084fc, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+      );
+      codexRing.rotation.x = -Math.PI / 2; codexRing.position.y = 0.12; codexStation.add(codexRing);
+      const codexInner = new THREE.Mesh(
+        new THREE.CircleGeometry(2.6, 32),
+        new THREE.MeshBasicMaterial({ color: 0xd8b4fe, transparent: true, opacity: 0.2 })
+      );
+      codexInner.rotation.x = -Math.PI / 2; codexInner.position.y = 0.09; codexStation.add(codexInner);
+      worldGroup.add(codexStation);
+<!-- ... existing code ... -->
+            if (e.hp <= 0) {
+              const z = ZONES[e.zoneId];
+              const gMult = 1 + (state.skills.gold || 0) * 0.25 + state.rebirths * 0.5;
+              const gGain = Math.round(z.gold * gMult);
+              const xpGain = Math.round(z.xp * gMult);
+              state.gold += gGain;
+              state.xp += xpGain;
+              e.respawnTimer = 2.5;
+              e.group.visible = false;
+              showToast(`+${fmt(gGain)} GOLD  +${fmt(xpGain)} XP`, 'border-amber-400');
+              playTone(620, 'sine', 0.12, 0.07);
+              saveGame();
+              updateHUD();
+            }
+          }
+        }
+      });
+    }
+
+    function updateHUD() {
+      document.getElementById('hud-gold').textContent = fmt(state.gold);
+      document.getElementById('hud-xp').textContent = fmt(state.xp);
+      document.getElementById('hud-luck').textContent = getTotalLuck().toFixed(1) + 'x';
+      document.getElementById('btn-sound').textContent = state.sound ? 'SOUND: ON' : 'SOUND: OFF';
+      const item = getEquippedItem();
+      const s = getSword(item.swordId);
+      const m = getMut(item.mutationId);
+      document.getElementById('hud-sword-name').textContent = `${m.badge}${s.name}`;
+      document.getElementById('hud-sword-name').style.color = TIERS[s.tier].color;
+      document.getElementById('hud-sword-dmg').textContent = `(${fmt(getPlayerDamage())} DMG)`;
+    }
+
+    function openModal(type) {
+      const backdrop = document.getElementById('modal-backdrop');
+      const title = document.getElementById('modal-title');
+      const body = document.getElementById('modal-body');
+      backdrop.classList.remove('hidden');
+
+      if (type === 'inventory') {
+        title.textContent = `Backpack (${state.inventory.length})`;
+        const sorted = [...state.inventory].sort((a, b) => (getSword(b.swordId).dmg * getMut(b.mutationId).mult) - (getSword(a.swordId).dmg * getMut(a.mutationId).mult));
+        body.innerHTML = sorted.map(it => {
+          const s = getSword(it.swordId);
+          const m = getMut(it.mutationId);
+          const eq = it.uid === state.equippedUid;
+          return `<div class="menu-card flex items-center justify-between px-4 py-2.5 ${eq ? 'ring-1 ring-emerald-400/80' : ''}">
+            <div>
+              <div class="font-bold" style="color:${TIERS[s.tier].color}">${m.badge}${s.name}</div>
+              <div class="text-xs opacity-75">${s.tier} • ${fmt(s.dmg * m.mult)} DMG</div>
+            </div>
+            <button onclick="equipItem(${it.uid})" class="btn-pop px-4 py-1.5 rounded-full text-xs font-bold ${eq ? 'bg-emerald-500/90 text-slate-950' : 'bg-indigo-500/90'}">
+              ${eq ? 'EQUIPPED' : 'EQUIP'}
+            </button>
+          </div>`;
+        }).join('');
+      } else if (type === 'zones') {
+        title.textContent = 'Compass Zones';
+        body.innerHTML = ZONES.map(z => {
+          const unlocked = z.id <= state.highestZoneId;
+          return `<div class="menu-card flex items-center justify-between px-4 py-2.5">
+            <div>
+              <div class="font-bold">${z.name}</div>
+              <div class="text-xs opacity-75">Luck ${z.luck}x • HP ${fmt(z.hp)} • ${fmt(z.gold)} GOLD / ${fmt(z.xp)} XP</div>
+            </div>
+            <button onclick="goZone(${z.id})" class="btn-pop px-4 py-1.5 rounded-full text-xs font-bold ${unlocked ? 'bg-emerald-500/90 text-slate-950' : 'bg-amber-500/90 text-slate-950'}">
+              ${unlocked ? 'GO' : `UNLOCK ${fmt(z.cost)} GOLD`}
+            </button>
+          </div>`;
+        }).join('');
+      } else if (type === 'upgrades') {
+        title.textContent = 'Skill Tree (Gold)';
+        body.innerHTML = `
+          <div class="rounded-full px-4 py-2 bg-sky-500/15 flex items-center justify-between text-xs font-bold mb-1">
+            <span class="text-sky-300">GOLD BALANCE</span>
+            <span class="text-amber-300">${fmt(state.gold)} GOLD</span>
+          </div>
+          ${SKILL_TREE.map(node => {
+            const lvl = state.skills[node.id] || 0;
+            const unlocked = isSkillUnlocked(node);
+            const cost = getSkillCost(node);
+            const canBuy = unlocked && lvl < node.max && state.gold >= cost;
+            const indent = node.id === 'speed' ? '' : (node.id === 'gold' ? 'ml-6' : 'ml-3');
+            return `<div class="menu-card ${indent} flex items-center justify-between px-4 py-2.5 ${!unlocked ? 'opacity-50' : (canBuy ? 'ring-1 ring-sky-400/70' : '')}">
+              <div>
+                <div class="text-[10px] font-black tracking-wider text-sky-300">${node.tier}</div>
+                <div class="font-bold">${node.name} <span class="text-xs text-amber-300">Lv.${lvl}/${node.max}</span></div>
+                <div class="text-xs opacity-75">${unlocked ? node.desc : `Requires ${node.prereq.toUpperCase()} Lv.1`}</div>
+              </div>
+              <button onclick="buySkill('${node.id}')" class="btn-pop px-4 py-1.5 rounded-full text-xs font-bold ${!unlocked ? 'bg-white/10 text-slate-400' : (lvl >= node.max ? 'bg-emerald-500/80 text-slate-950' : (canBuy ? 'bg-amber-400 text-slate-950' : 'bg-white/10'))}">
+                ${!unlocked ? 'LOCKED' : (lvl >= node.max ? 'MAX' : `${fmt(cost)} GOLD`)}
+              </button>
+            </div>`;
+          }).join('')}`;
+      } else if (type === 'forge') {
+        title.textContent = 'Master Forge & Anvil';
+        body.innerHTML = `
+          <div class="rounded-full px-4 py-2.5 bg-gradient-to-r from-orange-500/20 via-amber-500/20 to-red-500/20 flex items-center justify-between mb-2">
+            <div>
+              <div class="text-xs font-black uppercase tracking-wider text-orange-300">Anvil Ready</div>
+              <div class="text-[11px] opacity-80">Temper rare blades using Gold</div>
+            </div>
+            <div class="text-xs font-bold text-amber-300">${fmt(state.gold)} GOLD</div>
+          </div>
+          ${SWORDS.filter(s => s.forged).map(s => {
+            const canAfford = state.gold >= s.goldCost;
+            return `
+            <div class="menu-card flex items-center justify-between px-4 py-2.5 ${canAfford ? 'ring-1 ring-orange-400/60' : ''}">
+              <div>
+                <div class="font-bold" style="color:${TIERS[s.tier].color}">${s.name}</div>
+                <div class="text-xs opacity-75">${s.tier} • ${fmt(s.dmg)} DMG • ${fmt(s.goldCost)} GOLD</div>
+              </div>
+              <button onclick="craftSword('${s.id}')" class="btn-pop px-4 py-1.5 rounded-full text-xs font-bold ${canAfford ? 'bg-gradient-to-r from-orange-400 to-amber-400 text-slate-950' : 'bg-white/10 opacity-60'}">FORGE</button>
+            </div>`;
+          }).join('')}`;
+      } else if (type === 'codex') {
+        const found = Object.keys(state.discovered).length;
+        title.textContent = `Codex Book (${found}/${SWORDS.length})`;
+        body.innerHTML = SWORDS.map(s => {
+          const d = !!state.discovered[s.id];
+          return `<div class="menu-card flex items-center justify-between px-4 py-2">
+            <div class="font-bold" style="color:${d ? TIERS[s.tier].color : '#64748b'}">${d ? s.name : '???'}</div>
+            <div class="text-xs opacity-70">${d ? s.tier : 'Undiscovered'}</div>
+          </div>`;
+        }).join('');
+      } else if (type === 'rebirth') {
+        const cost = getRebirthXpCost();
+        title.textContent = 'Rebirth (XP)';
+        body.innerHTML = `<div class="rounded-[24px] p-5 bg-gradient-to-b from-fuchsia-950/60 to-slate-900/60 text-center space-y-3">
+          <div class="text-lg font-black text-fuchsia-300">Rebirths: ${state.rebirths}</div>
+          <div class="text-xs text-cyan-300 font-bold">Your XP: ${fmt(state.xp)} / ${fmt(cost)} XP</div>
+          <div class="text-xs opacity-80">Spend XP to Rebirth for permanent +50% Luck, Damage & Gold! Your Swords and unlocked Zones stay!</div>
+          <button onclick="doRebirth()" class="btn-pop w-full py-2.5 rounded-full bg-fuchsia-500 font-black text-slate-950">
+            REBIRTH (${fmt(cost)} XP)
+          </button>
+        </div>`;
+      }
+    }
+<!-- ... existing code ... -->
+    window.goZone = (id) => {
+      const z = ZONES[id];
+      if (id <= state.highestZoneId || state.gold >= z.cost) {
+        if (id > state.highestZoneId) { state.gold -= z.cost; state.highestZoneId = id; showToast(`Unlocked ${z.name}!`, 'border-emerald-400'); }
+        state.zoneId = id;
+        playerPos.set(0, 0, getZoneZCenter(id) + 12);
+        buildWorld(); saveGame(); updateHUD();
+        document.getElementById('modal-backdrop').classList.add('hidden');
+      } else {
+        showToast(`Need ${fmt(z.cost)} GOLD`, 'border-rose-400');
+      }
+    };
+    window.buySkill = (id) => {
+      const node = SKILL_TREE.find(x => x.id === id);
+      if (!node || !isSkillUnlocked(node)) return;
+      const lvl = state.skills[id] || 0;
+      const cost = getSkillCost(node);
+      if (lvl >= node.max || state.gold < cost) return;
+      state.gold -= cost; state.skills[id] = lvl + 1;
+      playTone(560, 'triangle', 0.1, 0.07);
+      saveGame(); updateHUD(); openModal('upgrades');
+    };
+    window.craftSword = (id) => {
+      const s = getSword(id);
+      if (state.gold < s.goldCost) {
+        showToast('Not enough Gold!', 'border-rose-400'); return;
+      }
+      state.gold -= s.goldCost;
+      state.discovered[s.id] = true;
+      const item = { uid: state.nextUid++, swordId: s.id, mutationId: 'base' };
+      state.inventory.push(item); state.equippedUid = item.uid;
+      equipVisualSword(); showToast(`Forged ${s.name}!`, 'border-orange-400');
+      saveGame(); updateHUD(); openModal('forge');
+    };
+    window.doRebirth = () => {
+      const cost = getRebirthXpCost();
+      if (state.xp < cost) { showToast(`Need ${fmt(cost)} XP`, 'border-rose-400'); return; }
+      state.xp -= cost;
+      state.rebirths++;
+      playerPos.set(0, 0, SAFE_ZONE_Z);
+      buildWorld(); showToast(`Rebirth #${state.rebirths}!`, 'border-fuchsia-400');
+      saveGame(); updateHUD();
+      document.getElementById('modal-backdrop').classList.add('hidden');
+    };
+<!-- ... existing code ... -->
+    // Thumbstick (tracks its own touch identifier so another finger can orbit the camera)
+    const thumbBase = document.getElementById('thumb-base');
+    const thumbKnob = document.getElementById('thumb-knob');
+    let joyX = 0, joyY = 0, joyId = null;
+
+    function updateJoy(clientX, clientY) {
+      const r = thumbBase.getBoundingClientRect();
+      const dx = clientX - (r.left + r.width / 2);
+      const dy = clientY - (r.top + r.height / 2);
+      const maxR = 46;
+      const dist = Math.hypot(dx, dy);
+      const clamped = Math.min(dist, maxR);
+      const ang = Math.atan2(dy, dx);
+      joyX = (Math.cos(ang) * clamped) / maxR;
+      joyY = (Math.sin(ang) * clamped) / maxR;
+      thumbKnob.style.transform = `translate(${joyX * maxR}px, ${joyY * maxR}px)`;
+    }
+    thumbBase.addEventListener('touchstart', e => {
+      e.preventDefault(); e.stopPropagation();
+      for (const t of e.changedTouches) {
+        if (joyId === null) {
+          joyId = t.identifier;
+          updateJoy(t.clientX, t.clientY);
+          break;
+        }
+      }
+    }, { passive: false });
+    thumbBase.addEventListener('touchmove', e => {
+      e.preventDefault(); e.stopPropagation();
+      for (const t of e.changedTouches) if (t.identifier === joyId) updateJoy(t.clientX, t.clientY);
+    }, { passive: false });
+    const resetJoy = e => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyId) { joyId = null; joyX = 0; joyY = 0; thumbKnob.style.transform = ''; }
+      }
+    };
+    thumbBase.addEventListener('touchend', resetJoy);
+    thumbBase.addEventListener('touchcancel', resetJoy);
+
+    // Camera Orbit (mouse drag & multi-touch drag on canvas while joystick is active)
+    let isDragging = false, orbitTouchId = null, lastX = 0, lastY = 0;
+    renderer.domElement.addEventListener('mousedown', e => { isDragging = true; lastX = e.clientX; lastY = e.clientY; });
+    window.addEventListener('mousemove', e => {
+      if (!isDragging) return;
+      camYaw -= (e.clientX - lastX) * 0.006;
+      camPitch = THREE.MathUtils.clamp(camPitch + (e.clientY - lastY) * 0.005, 0.12, 1.15);
+      lastX = e.clientX; lastY = e.clientY;
+    });
+    window.addEventListener('mouseup', () => { isDragging = false; });
+
+    renderer.domElement.addEventListener('touchstart', e => {
+      for (const t of e.changedTouches) {
+        if (t.identifier !== joyId && orbitTouchId === null) {
+          orbitTouchId = t.identifier;
+          lastX = t.clientX;
+          lastY = t.clientY;
+          break;
+        }
+      }
+    }, { passive: true });
+    renderer.domElement.addEventListener('touchmove', e => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === orbitTouchId) {
+          camYaw -= (t.clientX - lastX) * 0.0065;
+          camPitch = THREE.MathUtils.clamp(camPitch + (t.clientY - lastY) * 0.0055, 0.12, 1.15);
+          lastX = t.clientX;
+          lastY = t.clientY;
+        }
+      }
+    }, { passive: true });
+    const releaseOrbitTouch = e => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === orbitTouchId) orbitTouchId = null;
+      }
+    };
+    renderer.domElement.addEventListener('touchend', releaseOrbitTouch);
+    renderer.domElement.addEventListener('touchcancel', releaseOrbitTouch);
+<!-- ... existing code ... -->
+      if (move.lengthSq() > 0.01) {
+        move.normalize();
+        playerPos.addScaledVector(move, getMoveSpeed() * dt);
+        playerPos.x = THREE.MathUtils.clamp(playerPos.x, -19, 19);
+<!-- ... existing code ... -->
+      // Zone detection & sky tint
+      const zNow = getZoneZFromPos(playerPos.z);
+      if (compassNeedle) compassNeedle.rotation.y = now * 0.0012;
+      if (codexBookGroup) codexBookGroup.position.y = 1.55 + Math.sin(now * 0.003) * 0.08;
+      if (zNow !== currentStandingZoneId) {
+        currentStandingZoneId = zNow;
+        const zoneEl = document.getElementById('hud-zone');
+        if (zNow < 0) {
+          state.zoneId = 0;
+          zoneEl.textContent = 'SAFE ZONE';
+          zoneEl.className = 'hud-glass rounded-xl px-2.5 py-1 text-xs sm:text-sm font-bold text-emerald-300 shadow';
+          scene.background = new THREE.Color(0x38bdf8);
+          scene.fog = new THREE.Fog(0x38bdf8, 55, 160);
+        } else {
+          state.zoneId = zNow;
+          const zObj = ZONES[zNow];
+          zoneEl.textContent = zObj.name.toUpperCase();
+          zoneEl.className = 'hud-glass rounded-xl px-2.5 py-1 text-xs sm:text-sm font-bold text-amber-300 shadow';
+          scene.background = new THREE.Color(zObj.sky);
+          scene.fog = new THREE.Fog(zObj.sky, 55, 160);
+        }
+      }
+<!-- ... existing code ... -->
